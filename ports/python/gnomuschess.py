@@ -583,8 +583,7 @@ def best_move(game: Chess, depth: int, pick: Pick = random.choice) -> Move | Non
 # ---------- AI coding agents ----------
 NO_AGENT: Final = "No AI coding agent CLI found (Claude Code, Codex CLI or Gemini CLI)"
 ABOUT: Final = (
-    "gnomus chess - https://github.com/agentic-work/gnomuschess\n"
-    "  https://gnomus.ai - What do you want to make?"
+    "gnomus chess - https://github.com/agentic-work/gnomuschess\n  https://gnomus.ai - What do you want to make?"
 )
 # ports/SPEC.md: CSI sequences (private and intermediate bytes included) and OSC sequences.
 ESCAPE_SEQUENCE: Final = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?")
