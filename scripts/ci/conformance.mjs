@@ -346,7 +346,10 @@ const HIDDEN_VARIABLES = new Set(['PATH', 'HOME', 'USERPROFILE', 'CLAUDECODE', '
  * an executable script elsewhere. Returns the folder that holds the agent's folder, an empty home and a signed-in one.
  */
 function installFakeAgent() {
-  const root = mkdtempSync(join(tmpdir(), 'gnomus-conformance-'));
+  // Under the repository, not the temp folder: the relative-HOME check needs a path relative to the working
+  // directory, and Windows has none for another drive (GitHub's runners keep TEMP on C: and the checkout on D:).
+  mkdirSync(BUILD_DIR, { recursive: true });
+  const root = mkdtempSync(join(BUILD_DIR, 'gnomus-conformance-'));
   const bin = join(root, AGENT_FOLDER);
   mkdirSync(bin);
   mkdirSync(join(root, 'home'));
@@ -527,6 +530,8 @@ const PORTS = {
   csharp: ['dotnet', 'build/csharp/gnomuschess.dll'],
 };
 const RUN_TIMEOUT_MS = 300_000;
+// The ports run from the repository root; build/ is git-ignored scratch.
+const BUILD_DIR = join(process.cwd(), 'build');
 
 // stdin is empty unless given, so a port that wrongly starts a game reads the end of input instead of waiting.
 /**
