@@ -104,7 +104,7 @@ internal static partial class Agents
             throw new NotSupportedException(
                 $"{name} is a batch file gnomus chess cannot run safely; install the CLI's native binary");
         }
-        var script = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, target.Groups[1].Value);
+        var script = System.IO.Path.Join(System.IO.Path.GetDirectoryName(path)!, target.Groups[1].Value);
         return [NodeCommand, script, .. args];
     }
 

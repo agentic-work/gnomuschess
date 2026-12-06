@@ -10,7 +10,7 @@ public static partial class SpecFixtures
 {
     const int FenCaseFields = 3;
 
-    [GeneratedRegex(@"^\| `(?<fen>[^`]+)` \| (?<counts>(?:\d+:\d+ ?)+) \|$")]
+    [GeneratedRegex(@"^\| `(?<fen>[^`]+)` \| (?<counts>\d+:\d+(?: \d+:\d+)*) \|$")]
     private static partial Regex PerftRow();
 
     // fen-cases.txt writes a character it must not hold as itself (a tab, a no-break space, a space at the end of
@@ -22,7 +22,7 @@ public static partial class SpecFixtures
         char.ConvertFromUtf32(
             int.Parse(escape.Groups["hex"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
 
-    static string[] Lines(string file) => File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, file));
+    static string[] Lines(string file) => File.ReadAllLines(Path.Join(AppContext.BaseDirectory, file));
 
     // (FEN, depth, nodes) for every cell of the perft table; depths must run 1, 2, 3... in each row.
     public static TheoryData<string, int, long> PerftCounts()

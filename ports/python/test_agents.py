@@ -140,7 +140,7 @@ class PathLookup(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Windows has no execute bit")
     def test_a_file_without_the_execute_bit_is_not_a_binary(self) -> None:
         with tempfile.TemporaryDirectory() as bin_dir:
-            os.chmod(make_file(bin_dir, "gemini"), 0o644)
+            os.chmod(make_file(bin_dir, "gemini"), 0o600)
             self.assertIsNone(find_on_path("gemini", bin_dir, ("",)))
 
     def test_node_for_npm_shims_must_be_a_real_executable(self) -> None:

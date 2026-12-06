@@ -190,7 +190,7 @@ public class CliRunTests
         using var sandbox = new Sandbox();
         var bin = sandbox.Folder("bin");
         var windows = OperatingSystem.IsWindows();
-        var claude = sandbox.File(Path.Combine("bin", windows ? "claude.exe" : "claude"));
+        var claude = sandbox.File(Path.Join("bin", windows ? "claude.exe" : "claude"));
         var host = Hosts.With(sandbox.Root, windows, ("PATH", bin), ("ANTHROPIC_API_KEY", "k"), ("CLAUDECODE", "1"));
 
         var result = Run(host, "--agents");
@@ -212,7 +212,8 @@ public class CliRunTests
     {
         using var error = new StringWriter { NewLine = "\n" };
         using var closed = new ClosedWriter();
-        var terminal = new Terminal(new StringReader(""), closed, error);
+        using var input = new StringReader("");
+        var terminal = new Terminal(input, closed, error);
 
         var cli = new Cli(terminal, Hosts.Empty(), new FixedRandom(0), ScriptedAgent.Answering("").Run);
 

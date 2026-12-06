@@ -87,7 +87,7 @@ class Perft(unittest.TestCase):
 class MoveGeneration(unittest.TestCase):
     def test_castles_both_ways_when_path_is_clear_and_safe(self) -> None:
         moves = legal_ucis(Chess("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"))
-        self.assertTrue({"e1g1", "e1c1"} <= moves)
+        self.assertLessEqual({"e1g1", "e1c1"}, moves)
 
     def test_does_not_castle(self) -> None:
         cases = {

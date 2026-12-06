@@ -115,11 +115,11 @@ public class CommandForTests
     [InlineData("codex.bat")]
     public void RunsAnNpmShimsJavaScriptTargetWithNode(string name)
     {
-        var shim = Path.Combine("C:", "npm", name);
+        var shim = Path.Join("C:", "npm", name);
 
         var argv = Agents.CommandFor(shim, ["exec", "line1\nline2 <x>"], _ => CodexShim);
 
-        var script = Path.Combine(Path.GetDirectoryName(shim)!, "node_modules\\@openai\\codex\\bin\\codex.js");
+        var script = Path.Join(Path.GetDirectoryName(shim)!, "node_modules\\@openai\\codex\\bin\\codex.js");
         Assert.Equal([Agents.NodeCommand, script, "exec", "line1\nline2 <x>"], argv);
     }
 
@@ -127,12 +127,12 @@ public class CommandForTests
     [InlineData("\"%~dp0%\\cli.mjs\"", "cli.mjs")]
     [InlineData("\"%dp0%\\lib\\cli.cjs\"", "lib\\cli.cjs")]
     public void FindsEveryShimTargetForm(string line, string target) =>
-        Assert.Equal(Path.Combine("dir", target), Agents.CommandFor(Path.Combine("dir", "x.cmd"), [], _ => line)[1]);
+        Assert.Equal(Path.Join("dir", target), Agents.CommandFor(Path.Join("dir", "x.cmd"), [], _ => line)[1]);
 
     [Fact]
     public void RefusesAnyOtherBatchFile()
     {
-        var batch = Path.Combine("C:", "tools", "claude.bat");
+        var batch = Path.Join("C:", "tools", "claude.bat");
 
         var error = Assert.Throws<NotSupportedException>(() => Agents.CommandFor(batch, [], _ => "echo hi"));
 
@@ -143,7 +143,7 @@ public class CommandForTests
     [Fact]
     public void RefusesAShimThatCannotBeReadLikeAnyOtherBatchFile()
     {
-        var shim = Path.Combine("C:", "npm", "codex.cmd");
+        var shim = Path.Join("C:", "npm", "codex.cmd");
 
         var error = Assert.Throws<NotSupportedException>(
             () => Agents.CommandFor(shim, [], _ => throw new UnauthorizedAccessException("denied")));
@@ -171,10 +171,10 @@ public class DetectTests
         using var sandbox = new Sandbox();
         var bin = sandbox.Folder("bin");
         var home = sandbox.Folder("home");
-        var claude = sandbox.File(Path.Combine("bin", Exe("claude")));
-        sandbox.File(Path.Combine("bin", Exe("codex")));
-        sandbox.File(Path.Combine("bin", Exe("gemini")));
-        sandbox.File(Path.Combine("home", ".codex", "auth.json"));
+        var claude = sandbox.File(Path.Join("bin", Exe("claude")));
+        sandbox.File(Path.Join("bin", Exe("codex")));
+        sandbox.File(Path.Join("bin", Exe("gemini")));
+        sandbox.File(Path.Join("home", ".codex", "auth.json"));
         var host = Hosts.With(
             home, OperatingSystem.IsWindows(), ("PATH", bin), ("GEMINI_API_KEY", "set"), ("ANTHROPIC_API_KEY", ""));
 
@@ -193,11 +193,11 @@ public class DetectTests
     {
         using var sandbox = new Sandbox(Environment.CurrentDirectory);
         var bin = sandbox.Folder("bin");
-        sandbox.File(Path.Combine("bin", Exe("claude")));
-        sandbox.File(Path.Combine("home", ".claude.json"));
+        sandbox.File(Path.Join("bin", Exe("claude")));
+        sandbox.File(Path.Join("home", ".claude.json"));
         var relativeHome = home.Length == 0
             ? ""
-            : Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(sandbox.Root, home));
+            : Path.GetRelativePath(Environment.CurrentDirectory, Path.Join(sandbox.Root, home));
 
         var agents = Agents.Detect(Hosts.With(relativeHome, OperatingSystem.IsWindows(), ("PATH", bin)));
 
@@ -229,9 +229,9 @@ public class DetectTests
         var bin = sandbox.Folder("bin");
         var relative = Path.GetRelativePath(Environment.CurrentDirectory, bin);
         var host = Hosts.With("", OperatingSystem.IsWindows(), ("PATH", relative));
-        sandbox.File(Path.Combine("bin", Exe("claude")));
+        sandbox.File(Path.Join("bin", Exe("claude")));
 
-        Assert.True(File.Exists(Path.Combine(relative, Exe("claude"))));
+        Assert.True(File.Exists(Path.Join(relative, Exe("claude"))));
         Assert.Null(host.FindAgentBinary("claude"));
     }
 
@@ -260,8 +260,8 @@ public class DetectTests
     {
         using var sandbox = new Sandbox();
         var bin = sandbox.Folder("bin");
-        sandbox.File(Path.Combine("bin", "gemini.exe"));
-        var bare = sandbox.File(Path.Combine("bin", "gemini"));
+        sandbox.File(Path.Join("bin", "gemini.exe"));
+        var bare = sandbox.File(Path.Join("bin", "gemini"));
 
         Assert.Equal(bare, Hosts.With("", windows: false, ("PATH", bin)).FindAgentBinary("gemini"));
     }
@@ -273,9 +273,9 @@ public class DetectTests
         using var sandbox = new Sandbox();
         var shims = sandbox.Folder("shims");
         var real = sandbox.Folder("real");
-        sandbox.File(Path.Combine("shims", "node.cmd"));
-        sandbox.File(Path.Combine("shims", "node.bat"));
-        var node = sandbox.File(Path.Combine("real", "node.exe"));
+        sandbox.File(Path.Join("shims", "node.cmd"));
+        sandbox.File(Path.Join("shims", "node.bat"));
+        var node = sandbox.File(Path.Join("real", "node.exe"));
         var host = Hosts.With("", windows: true, ("PATH", shims + Path.PathSeparator + real));
 
         Assert.Equal(node, host.FindNode());
@@ -285,9 +285,9 @@ public class DetectTests
     public void OnPosixNodeIsTheBareName()
     {
         using var sandbox = new Sandbox();
-        var node = sandbox.File(Path.Combine("bin", "node"));
+        var node = sandbox.File(Path.Join("bin", "node"));
 
-        Assert.Equal(node, Hosts.With("", windows: false, ("PATH", Path.Combine(sandbox.Root, "bin"))).FindNode());
+        Assert.Equal(node, Hosts.With("", windows: false, ("PATH", Path.Join(sandbox.Root, "bin"))).FindNode());
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class DetectTests
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows files have no execute bit.");
         using var sandbox = new Sandbox();
         var bin = sandbox.Folder("bin");
-        sandbox.File(Path.Combine("bin", "codex"), executable: false);
+        sandbox.File(Path.Join("bin", "codex"), executable: false);
 
         Assert.Null(Hosts.With("", windows: false, ("PATH", bin)).FindAgentBinary("codex"));
     }

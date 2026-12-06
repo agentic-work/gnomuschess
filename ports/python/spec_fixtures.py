@@ -13,7 +13,7 @@ SPEC_PATH = os.path.join(PORTS_DIR, "SPEC.md")
 FEN_CASES_PATH = os.path.join(PORTS_DIR, "fen-cases.txt")
 # fen-cases.txt writes a character it must not hold as itself (a tab, a no-break space, a trailing space) as \u{hex}.
 FEN_ESCAPE = re.compile(r"\\u\{([0-9A-Fa-f]{1,6})\}")
-PERFT_ROW = re.compile(r"^\| `(?P<fen>[^`]+)` \| (?P<counts>(?:\d+:\d+ ?)+) \|$", re.MULTILINE)
+PERFT_ROW = re.compile(r"^\| `(?P<fen>[^`]+)` \| (?P<counts>\d+:\d+(?: \d+:\d+)*) \|$", re.MULTILINE)
 BACK_RANK_MATE = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
 
 

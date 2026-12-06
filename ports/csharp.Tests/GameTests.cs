@@ -343,7 +343,7 @@ public sealed class GameTests : IDisposable
     {
         var windows = OperatingSystem.IsWindows();
         var bin = sandbox.Folder("bin");
-        sandbox.File(Path.Combine("bin", windows ? "claude.exe" : "claude"));
+        sandbox.File(Path.Join("bin", windows ? "claude.exe" : "claude"));
         List<(string, string)> variables = [("PATH", bin)];
         if (signedIn) variables.Add(("ANTHROPIC_API_KEY", "key"));
         if (active) variables.Add(("CLAUDECODE", "1"));

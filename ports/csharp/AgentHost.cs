@@ -35,7 +35,7 @@ internal sealed record AgentHost(IReadOnlyDictionary<string, string> Environment
     // Joined to an empty or relative home, a marker would be looked for in the working directory, where a project's
     // own .claude/ folder would pass for a sign-in.
     public bool HomeEntryExists(string relativePath) =>
-        Path.IsPathFullyQualified(Home) && Path.Exists(Path.Combine(Home, relativePath));
+        Path.IsPathFullyQualified(Home) && Path.Exists(Path.Join(Home, relativePath));
 
     // On Windows detection also tries .cmd and .bat (npm shims), in that order after .exe.
     public string? FindAgentBinary(string binary) =>
@@ -51,7 +51,7 @@ internal sealed record AgentHost(IReadOnlyDictionary<string, string> Environment
         var path = Environment.GetValueOrDefault("PATH", "");
         return path.Split(Path.PathSeparator)
             .Where(Path.IsPathFullyQualified)
-            .SelectMany(directory => names.Select(name => Path.Combine(directory, name)))
+            .SelectMany(directory => names.Select(name => Path.Join(directory, name)))
             .FirstOrDefault(IsRunnableFile);
     }
 

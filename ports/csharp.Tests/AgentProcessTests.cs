@@ -87,7 +87,7 @@ public class AgentProcessTests
             "{ stdio: ['ignore', 'inherit', 'inherit'], detached: true }); " +
             "require('fs').writeFileSync(process.argv[1], String(g.pid)); g.unref(); process.stdout.write('MOVE: e4')";
         using var sandbox = new Sandbox();
-        var pidFile = Path.Combine(sandbox.Root, "grandchild.pid");
+        var pidFile = Path.Join(sandbox.Root, "grandchild.pid");
         var clock = Stopwatch.StartNew();
         try
         {
@@ -203,7 +203,7 @@ public class AgentProcessTests
     public void FailsWhenTheShimCannotBeRead()
     {
         using var sandbox = new Sandbox();
-        var agent = new AgentInfo(Agents.Known[1], Path.Combine(sandbox.Root, "gone.cmd"), true, false);
+        var agent = new AgentInfo(Agents.Known[1], Path.Join(sandbox.Root, "gone.cmd"), true, false);
 
         var reply = AgentProcess.Run(agent, "prompt", AgentHost.Current(), Generous);
 
@@ -214,7 +214,7 @@ public class AgentProcessTests
     public void FailsWhenTheBinaryCannotStart()
     {
         using var sandbox = new Sandbox();
-        var agent = new AgentInfo(Agents.Known[0], Path.Combine(sandbox.Root, "missing-claude"), true, false);
+        var agent = new AgentInfo(Agents.Known[0], Path.Join(sandbox.Root, "missing-claude"), true, false);
 
         var reply = AgentProcess.Run(agent, "prompt", AgentHost.Current(), Generous);
 
@@ -227,7 +227,7 @@ public class AgentProcessTests
     {
         using var sandbox = new Sandbox();
         var folder = sandbox.Folder("scratch");
-        sandbox.File(Path.Combine("scratch", "leftover.txt"));
+        sandbox.File(Path.Join("scratch", "leftover.txt"));
 
         Assert.True(AgentProcess.TryDelete(new DirectoryInfo(folder)));
         Assert.False(Directory.Exists(folder));

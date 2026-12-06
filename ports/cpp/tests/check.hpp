@@ -81,10 +81,17 @@ inline int run(std::string_view filter) {
 #define CHECK_CONCAT_INNER(a, b) a##b
 #define CHECK_CONCAT(a, b) CHECK_CONCAT_INNER(a, b)
 
+// A case is a class with one static member, registered by an object next to it. Both are in an unnamed namespace, so
+// two files can hold a case on the same line. (A free `static` function reached only through a static object reads
+// as dead code to static analysis: one false finding per case.)
 #define TEST(name)                                                                                           \
-  static void CHECK_CONCAT(test_body_, __LINE__)();                                                          \
-  static const check::Registrar CHECK_CONCAT(test_registrar_, __LINE__)(name, &CHECK_CONCAT(test_body_, __LINE__)); \
-  static void CHECK_CONCAT(test_body_, __LINE__)()
+  namespace {                                                                                                \
+  struct CHECK_CONCAT(test_case_, __LINE__) {                                                                \
+    static void body();                                                                                      \
+  };                                                                                                         \
+  const check::Registrar CHECK_CONCAT(test_registrar_, __LINE__)(name, &CHECK_CONCAT(test_case_, __LINE__)::body); \
+  }                                                                                                          \
+  void CHECK_CONCAT(test_case_, __LINE__)::body()
 
 #define CHECK(expression) check::expect(static_cast<bool>(expression), #expression, __FILE__, __LINE__)
 #define REQUIRE(expression)                                               \

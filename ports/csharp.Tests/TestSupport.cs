@@ -29,7 +29,13 @@ internal sealed class CapturedTerminal : IDisposable
     readonly StringWriter output = new() { NewLine = "\n" };
     readonly StringWriter error = new() { NewLine = "\n" };
 
-    public CapturedTerminal(string input = "") => Terminal = new Terminal(new StringReader(input), output, error);
+    readonly StringReader reader;
+
+    public CapturedTerminal(string input = "")
+    {
+        reader = new StringReader(input);
+        Terminal = new Terminal(reader, output, error);
+    }
 
     public Terminal Terminal { get; }
     public string Output => output.ToString();
@@ -39,7 +45,7 @@ internal sealed class CapturedTerminal : IDisposable
     {
         output.Dispose();
         error.Dispose();
-        Terminal.Input.Dispose();
+        reader.Dispose();
     }
 }
 
@@ -69,17 +75,17 @@ internal sealed class Sandbox : IDisposable
     // cannot express a path on another drive relative to the working directory (CI keeps TEMP on C: and the
     // checkout on D:), and GetRelativePath then returns it absolute.
     public Sandbox(string parent) =>
-        Root = Directory.CreateDirectory(Path.Combine(parent, "gnomus-test-" + Guid.NewGuid().ToString("N"))).FullName;
+        Root = Directory.CreateDirectory(Path.Join(parent, "gnomus-test-" + Guid.NewGuid().ToString("N"))).FullName;
 
     public string Root { get; }
 
-    public string Folder(string name) => Directory.CreateDirectory(Path.Combine(Root, name)).FullName;
+    public string Folder(string name) => Directory.CreateDirectory(Path.Join(Root, name)).FullName;
 
     // Writes a file at a path relative to the sandbox, executable (where the OS has an execute bit) unless told not
     // to be.
     public string File(string relativePath, string content = "", bool executable = true)
     {
-        var path = Path.Combine(Root, relativePath);
+        var path = Path.Join(Root, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         System.IO.File.WriteAllText(path, content);
         if (!OperatingSystem.IsWindows())

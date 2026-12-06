@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 const PORTS_DIR = new URL('../../ports/', import.meta.url);
-const PERFT_ROW = /^\| `(?<fen>[^`]+)` \| (?<counts>(?:\d+:\d+ ?)+) \|$/;
+const PERFT_ROW = /^\| `(?<fen>[^`]+)` \| (?<counts>\d+:\d+(?: \d+:\d+)*) \|$/;
 const CASE_FIELDS = 3;
 
 /** @typedef {{ fen: string, counts: number[] }} PerftRow counts[i] is the node count at depth i + 1 */
