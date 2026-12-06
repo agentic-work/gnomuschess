@@ -2,6 +2,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "agents.hpp"
@@ -14,10 +15,12 @@ using gnomus::Move;
 
 namespace {
 
-const gnomus::Agent &agent(const std::string &id) {
+// The id is a string_view by value: a const std::string& bound to a literal makes GCC 13's
+// -Wdangling-reference think the returned row could point into that temporary (it points into agentTable()).
+const gnomus::Agent &agent(std::string_view id) {
   for (const gnomus::Agent &a : gnomus::agentTable())
     if (a.id == id) return a;
-  throw std::logic_error("no agent " + id);
+  throw std::logic_error("no agent " + std::string(id));
 }
 
 const Detected &detected(const std::vector<Detected> &all, const std::string &id) {
