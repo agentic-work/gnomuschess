@@ -462,9 +462,10 @@ fn stop(child: &mut Child) {
 #[cfg(unix)]
 fn kill_descendants(child: &Child) {
     // The agent leads its own process group; the shell builtin `kill` reaches the whole group without unsafe FFI.
+    // `-s KILL --` is the POSIX form: dash (Ubuntu's /bin/sh) rejects `kill -KILL -- -PGID` and kills nothing.
     // Best effort: `stop` still kills the agent itself if this fails.
     let group = format!("-{}", child.id());
-    let _ = Command::new("/bin/sh").args(["-c", "kill -KILL -- \"$1\"", "sh", &group]).stderr(Stdio::null()).status();
+    let _ = Command::new("/bin/sh").args(["-c", "kill -s KILL -- \"$1\"", "sh", &group]).stderr(Stdio::null()).status();
 }
 
 /// Kills what is left of the agent's tree after the agent itself has exited and been reaped. Its process group
