@@ -520,6 +520,22 @@ process.stdout.write('MOVE: e4');
 }
 
 #[test]
+fn ask_keeps_what_arrived_when_a_child_of_the_agent_holds_only_stderr() {
+    // stdout closes with the agent while stderr stays held: the grace covers the stream still open.
+    const LINGER: &str = "const { spawn } = require('child_process');
+const stdio = ['ignore', 'ignore', 'inherit'];
+spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio, detached: true }).unref();
+process.stdout.write('MOVE: e4');
+";
+    let dir = TempDir::new();
+    let fake = fake_agent(&dir, LINGER);
+    let limits = Limits { pipe_grace: Duration::from_millis(200), ..Limits::default() };
+    let started = Instant::now();
+    assert_eq!(ask(&fake, "p", &host_search(), limits).unwrap(), "MOVE: e4");
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+}
+
+#[test]
 fn ask_replaces_each_maximal_invalid_utf8_subsequence_with_one_replacement_character() {
     // A truncated four-byte sequence, an encoded surrogate, an overlong NUL, a byte UTF-8 never uses, truncated
     // three- and four-byte sequences, lead bytes with a continuation out of their range, and a lead byte at the end.
