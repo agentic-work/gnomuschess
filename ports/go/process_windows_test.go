@@ -6,6 +6,12 @@ import (
 	"testing"
 )
 
+// awaitFakeChildEnd: on Windows nothing kills a child whose parent has exited, so the released child ends itself.
+func awaitFakeChildEnd(t *testing.T, release string) {
+	t.Helper()
+	awaitGoneMarker(t, release)
+}
+
 // startHangingAgent starts the fake agent in hang mode, so only a kill can end it.
 func startHangingAgent(t *testing.T) *exec.Cmd {
 	t.Helper()

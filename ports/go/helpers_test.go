@@ -33,6 +33,7 @@ const (
 	fakePollTime   = 20 * time.Millisecond
 	fakeGoneWait   = 10 * time.Second
 	goneSuffix     = ".gone"
+	pidSuffix      = ".pid"
 	backRankMate   = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
 	aboutWant      = aboutText + "\n"
 	bannerWhite    = "You are White against Gnomus engine. Type a move (e4, Nf3, e7e8q), 'moves', 'undo', 'help' " +
@@ -72,6 +73,11 @@ func runFakeAgent() int {
 			fakeLogEnv+"=", fakeReplyEnv+"=")
 		child.Stdout = os.Stdout
 		if err := child.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, "fake agent:", err)
+			return 1
+		}
+		// The test needs the child's PID to see it die with the process group (process_unix_test.go).
+		if err := os.WriteFile(release+pidSuffix, []byte(strconv.Itoa(child.Process.Pid)), 0o600); err != nil {
 			fmt.Fprintln(os.Stderr, "fake agent:", err)
 			return 1
 		}
@@ -134,7 +140,8 @@ func fileExists(path string) bool {
 
 // orphanedFakeChild makes the fake agent first start a hanging child that shares its stdout and outlives it, and
 // ends that child when the test ends: on Windows nothing can kill a child whose parent has already exited, and a
-// child left running would keep the test binary locked.
+// child left running would keep the test binary locked. On Unix the pipe grace ends with a kill of the agent's
+// process group, so there the child must already be dead (awaitFakeChildEnd).
 func orphanedFakeChild(t *testing.T) {
 	t.Helper()
 	release := filepath.Join(t.TempDir(), "release")
@@ -147,6 +154,12 @@ func releaseFakeChild(t *testing.T, release string) {
 	if err := os.WriteFile(release, nil, 0o600); err != nil {
 		t.Fatalf("release the fake agent's child: %v", err)
 	}
+	awaitFakeChildEnd(t, release)
+}
+
+// awaitGoneMarker waits for a released child to report itself gone.
+func awaitGoneMarker(t *testing.T, release string) {
+	t.Helper()
 	for deadline := time.Now().Add(fakeGoneWait); !fileExists(release + goneSuffix); time.Sleep(fakePollTime) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the fake agent's child had not reported itself gone %v after its release", fakeGoneWait)
