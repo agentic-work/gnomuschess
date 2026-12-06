@@ -9,6 +9,12 @@
 #include "process.hpp"
 #include "support.hpp"
 
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
+
 using gnomus::RunLimits;
 using gnomus::RunResult;
 using std::chrono::milliseconds;
@@ -92,6 +98,24 @@ TEST("runCommand: a non-zero exit is no failure, and the output is kept") {
   CHECK_EQ(r.output, std::string("MOVE: e4\n"));
   CHECK_EQ(r.failure, std::string());
 }
+
+#ifndef _WIN32
+// Every file descriptor in use: the output pipes cannot be made, which is a failure with the reason, not a crash.
+TEST("runCommand: a pipe that cannot be made is a failure with the system's reason") {
+  rlimit saved{};
+  CHECK(getrlimit(RLIMIT_NOFILE, &saved) == 0);
+  rlimit low = saved;
+  low.rlim_cur = 256;
+  CHECK(setrlimit(RLIMIT_NOFILE, &low) == 0);
+  std::vector<int> held;
+  for (int fd = open("/dev/null", O_RDONLY); fd >= 0; fd = open("/dev/null", O_RDONLY)) held.push_back(fd);
+  const RunResult r = gnomus::runCommand({"/bin/sh", "-c", "echo never"}, {}, QUICK);
+  for (const int fd : held) close(fd);
+  CHECK(setrlimit(RLIMIT_NOFILE, &saved) == 0);
+  CHECK(r.failure.rfind("pipe failed: ", 0) == 0);
+  CHECK_EQ(r.output, std::string());
+}
+#endif
 
 TEST("runCommand: a program that cannot start is a failure, not a crash") {
   const support::TempDir dir;
