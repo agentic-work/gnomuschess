@@ -282,19 +282,13 @@ fn failing_agent_gets_one_thinking_line_then_the_fallback_line_then_the_engine()
 
 #[test]
 fn an_unwritable_stdout_is_reported_with_exit_1() {
+    // A pipe nobody reads (ports/SPEC.md: "a closed pipe, a full disk"). Not a read-only file: on Unix the standard
+    // library treats EBADF on stdout as success by design, so that would test the library, not the program.
     let sandbox = Sandbox::new();
-    let read_only = sandbox.0.join("read-only");
-    std::fs::write(&read_only, "").unwrap();
-    for (args, stdin) in [
-        (&["--about"][..], ""),
-        (
-            &["--opponent", "engine"],
-            "quit
-",
-        ),
-    ] {
-        let stdout = std::fs::File::open(&read_only).unwrap();
-        let run = sandbox.run_with_stdout(args, stdin, Stdio::from(stdout));
+    for (args, stdin) in [(&["--about"][..], ""), (&["--opponent", "engine"], "quit\n")] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let run = sandbox.run_with_stdout(args, stdin, Stdio::from(writer));
         assert_eq!(run.code, 1, "{args:?}");
         assert!(run.stderr.starts_with("gnomuschess: "), "{args:?}: {}", run.stderr);
     }
