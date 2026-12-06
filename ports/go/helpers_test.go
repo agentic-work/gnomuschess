@@ -157,16 +157,6 @@ func releaseFakeChild(t *testing.T, release string) {
 	awaitFakeChildEnd(t, release)
 }
 
-// awaitGoneMarker waits for a released child to report itself gone.
-func awaitGoneMarker(t *testing.T, release string) {
-	t.Helper()
-	for deadline := time.Now().Add(fakeGoneWait); !fileExists(release + goneSuffix); time.Sleep(fakePollTime) {
-		if time.Now().After(deadline) {
-			t.Fatalf("the fake agent's child had not reported itself gone %v after its release", fakeGoneWait)
-		}
-	}
-}
-
 func logFakeCall(path string) error {
 	dir, err := os.Getwd()
 	if err != nil {

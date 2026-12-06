@@ -4,12 +4,17 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // awaitFakeChildEnd: on Windows nothing kills a child whose parent has exited, so the released child ends itself.
 func awaitFakeChildEnd(t *testing.T, release string) {
 	t.Helper()
-	awaitGoneMarker(t, release)
+	for deadline := time.Now().Add(fakeGoneWait); !fileExists(release + goneSuffix); time.Sleep(fakePollTime) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the fake agent's child had not reported itself gone %v after its release", fakeGoneWait)
+		}
+	}
 }
 
 // startHangingAgent starts the fake agent in hang mode, so only a kill can end it.
