@@ -76,7 +76,11 @@ impl Sandbox {
             }
         }
         let mut child = cmd.spawn().unwrap();
-        child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+        // A run that ends before reading its input (a usage error) closes the pipe first: that is no failure.
+        match child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+            Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+            written => written.unwrap(),
+        }
         let out = child.wait_with_output().unwrap();
         Run {
             code: out.status.code().unwrap(),
