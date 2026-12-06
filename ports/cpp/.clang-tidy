@@ -13,8 +13,9 @@ Checks: >
   -modernize-use-trailing-return-type,
   -bugprone-easily-swappable-parameters
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*'
-ExcludeHeaderFilterRegex: '.*([Pp]rogram [Ff]iles|Windows Kits|/usr/).*'
+# Every header of the port is .hpp and no system header is. (Not ExcludeHeaderFilterRegex: clang-tidy 18, what
+# Ubuntu 24.04 ships, does not know it and then drops this whole file, checks and WarningsAsErrors included.)
+HeaderFilterRegex: '.*\.hpp$'
 CheckOptions:
   readability-function-cognitive-complexity.Threshold: 15
   readability-function-size.LineThreshold: 70
