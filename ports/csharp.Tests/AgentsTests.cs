@@ -191,7 +191,7 @@ public class DetectTests
     [InlineData("home")]
     public void AHomeThatIsNotAbsoluteFindsNoAuthMarker(string home)
     {
-        using var sandbox = new Sandbox();
+        using var sandbox = new Sandbox(Environment.CurrentDirectory);
         var bin = sandbox.Folder("bin");
         sandbox.File(Path.Combine("bin", Exe("claude")));
         sandbox.File(Path.Combine("home", ".claude.json"));
@@ -225,7 +225,7 @@ public class DetectTests
     [Fact]
     public void IgnoresRelativePathEntries()
     {
-        using var sandbox = new Sandbox();
+        using var sandbox = new Sandbox(Environment.CurrentDirectory);
         var bin = sandbox.Folder("bin");
         var relative = Path.GetRelativePath(Environment.CurrentDirectory, bin);
         var host = Hosts.With("", OperatingSystem.IsWindows(), ("PATH", relative));

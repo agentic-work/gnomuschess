@@ -65,6 +65,12 @@ internal sealed class Sandbox : IDisposable
 {
     public Sandbox() => Root = Directory.CreateTempSubdirectory("gnomus-test-").FullName;
 
+    // A sandbox inside parent. Tests that need a path relative to the working directory make it there: Windows
+    // cannot express a path on another drive relative to the working directory (CI keeps TEMP on C: and the
+    // checkout on D:), and GetRelativePath then returns it absolute.
+    public Sandbox(string parent) =>
+        Root = Directory.CreateDirectory(Path.Combine(parent, "gnomus-test-" + Guid.NewGuid().ToString("N"))).FullName;
+
     public string Root { get; }
 
     public string Folder(string name) => Directory.CreateDirectory(Path.Combine(Root, name)).FullName;
