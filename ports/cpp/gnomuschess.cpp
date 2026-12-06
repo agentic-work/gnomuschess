@@ -25,7 +25,7 @@ int main(int argc, char **argv) {  // NOLINT(bugprone-exception-escape)
 #else
   // A closed stdout must surface as a failed write, which runProgram reports with exit status 1 (ports/SPEC.md),
   // not as a SIGPIPE that ends the program with nothing said.
-  std::signal(SIGPIPE, SIG_IGN);
+  static_cast<void>(std::signal(SIGPIPE, SIG_IGN));
 #endif
   const auto readArguments = [argc, argv] { return gnomus::programArguments(argc, argv); };
   return gnomus::runProgram(readArguments, gnomus::Console{std::cin, std::cout, std::cerr}, gnomus::processEnv);

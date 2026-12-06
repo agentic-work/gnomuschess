@@ -31,6 +31,9 @@
 #else
 #include <cerrno>
 #include <cstring>
+#ifdef GNOMUS_GCOV_DUMP
+extern "C" void __gcov_dump(void);  // libgcov, linked by --coverage
+#endif
 
 #include <fcntl.h>
 #include <poll.h>
@@ -369,6 +372,14 @@ struct PosixPipe {
   return true;
 }
 
+// Coverage builds (make coverage) only: exec replaces the process before gcov's exit handler would write what the
+// forked child ran, so the counters are written just before it.
+inline void writeCoverageBeforeExec() {
+#ifdef GNOMUS_GCOV_DUMP
+  __gcov_dump();
+#endif
+}
+
 // In the forked child: never returns. Destructors never run here, so the pipe ends are closed by hand.
 [[noreturn]] inline void execChild(const std::vector<std::string> &argv, const std::filesystem::path &cwd,
                                    const std::vector<std::string> &unset, const std::array<PosixPipe, 2> &pipes) {
@@ -385,10 +396,11 @@ struct PosixPipe {
     close(p.write.get());
   }
   std::vector<char *> args;
+  args.reserve(argv.size() + 1);
   for (const std::string &arg : argv) args.push_back(const_cast<char *>(arg.c_str()));
   args.push_back(nullptr);
-  execv(args[0], args.data());  // argv[0] is an absolute path: never a PATH search
-  _exit(EXIT_CANNOT_EXEC);      // GCOVR_EXCL_LINE: runs after a failed exec, once gcov already wrote the counters
+  writeCoverageBeforeExec(), execv(args[0], args.data());  // argv[0] is an absolute path: never a PATH search
+  _exit(EXIT_CANNOT_EXEC);  // GCOVR_EXCL_LINE: runs only after a failed exec, past the counters written above
 }
 
 // Kills what is left of the agent's process group, but only while the group surely has a member, the unreaped agent
@@ -398,19 +410,51 @@ inline void killGroupWhileAlive(pid_t group, bool reaped, bool pipeHeld) {
   if (pipeHeld || !reaped) kill(-group, SIGKILL);
 }
 
-[[nodiscard]] inline RunResult runPosix(const std::vector<std::string> &argv, const std::filesystem::path &cwd,
-                                        const std::vector<std::string> &unset, const RunLimits &limits) {
+// Starts the agent in its own process group with stdout and stderr on `pipes` (the parent keeps the read ends).
+// Returns why it could not start, or nothing with `pid` set.
+[[nodiscard]] inline std::optional<RunResult> startPosix(const std::vector<std::string> &argv,
+                                                         const std::filesystem::path &cwd,
+                                                         const std::vector<std::string> &unset,
+                                                         std::array<PosixPipe, 2> &pipes, pid_t &pid) {
   // A failed exec in the forked child can only show as exit status 127, so the reason is found out here first.
   if (access(argv[0].c_str(), X_OK) != 0) {
-    return {"", "could not start " + fileName(argv[0]) + ": " + std::strerror(errno)};
+    return RunResult{"", "could not start " + fileName(argv[0]) + ": " + std::strerror(errno)};
   }
-  std::array<PosixPipe, 2> pipes;  // stdout, stderr
   if (!openPipe(pipes[0]) || !openPipe(pipes[1])) return posixFailure("pipe");
-  const pid_t pid = fork();
+  pid = fork();
   if (pid < 0) return posixFailure("fork");
   if (pid == 0) execChild(argv, cwd, unset, pipes);
   setpgid(pid, pid);
   for (PosixPipe &p : pipes) p.write.reset();
+  return std::nullopt;
+}
+
+// One round: waits up to POLL_INTERVAL_MS for output, reads what each open stream has and closes a stream that has
+// ended. Returns false when poll itself failed.
+[[nodiscard]] inline bool readReadyStreams(std::array<pollfd, 2> &fds, std::array<PosixPipe, 2> &pipes,
+                                           OutputSink &sink, std::size_t &openStreams) {
+  if (poll(fds.data(), static_cast<nfds_t>(fds.size()), POLL_INTERVAL_MS) < 0) return errno == EINTR;
+  std::array<char, READ_CHUNK_BYTES> buffer{};
+  for (std::size_t stream = 0; stream < fds.size(); stream++) {
+    pollfd &fd = fds.at(stream);
+    if (fd.fd < 0 || (fd.revents & (POLLIN | POLLHUP | POLLERR)) == 0) continue;
+    const ssize_t got = read(fd.fd, buffer.data(), buffer.size());
+    if (got > 0) {
+      sink.append(stream, std::string_view(buffer.data(), static_cast<std::size_t>(got)));
+      continue;
+    }
+    pipes.at(stream).read.reset();
+    fd.fd = -1;
+    openStreams--;
+  }
+  return true;
+}
+
+[[nodiscard]] inline RunResult runPosix(const std::vector<std::string> &argv, const std::filesystem::path &cwd,
+                                        const std::vector<std::string> &unset, const RunLimits &limits) {
+  std::array<PosixPipe, 2> pipes;  // stdout, stderr
+  pid_t pid = -1;
+  if (std::optional<RunResult> failed = startPosix(argv, cwd, unset, pipes, pid)) return *failed;
 
   OutputSink sink(limits.outputBytes);
   const Clock::time_point deadline = Clock::now() + limits.timeout;
@@ -418,7 +462,6 @@ inline void killGroupWhileAlive(pid_t group, bool reaped, bool pipeHeld) {
   bool timedOut = false;
   int status = 0;
   std::array<pollfd, 2> fds{{{pipes[0].read.get(), POLLIN, 0}, {pipes[1].read.get(), POLLIN, 0}}};
-  std::array<char, READ_CHUNK_BYTES> buffer{};
   std::size_t openStreams = fds.size();
   while (openStreams > 0 && !sink.overflowed()) {
     if (!graceEnd && waitpid(pid, &status, WNOHANG) == pid) graceEnd = Clock::now() + limits.pipeGrace;
@@ -427,19 +470,7 @@ inline void killGroupWhileAlive(pid_t group, bool reaped, bool pipeHeld) {
       timedOut = !graceEnd;
       break;
     }
-    if (poll(fds.data(), static_cast<nfds_t>(fds.size()), POLL_INTERVAL_MS) < 0 && errno != EINTR) break;
-    for (std::size_t stream = 0; stream < fds.size(); stream++) {
-      pollfd &fd = fds.at(stream);
-      if (fd.fd < 0 || (fd.revents & (POLLIN | POLLHUP | POLLERR)) == 0) continue;
-      const ssize_t got = read(fd.fd, buffer.data(), buffer.size());
-      if (got > 0) {
-        sink.append(stream, std::string_view(buffer.data(), static_cast<std::size_t>(got)));
-        continue;
-      }
-      pipes.at(stream).read.reset();
-      fd.fd = -1;
-      openStreams--;
-    }
+    if (!readReadyStreams(fds, pipes, sink, openStreams)) break;
   }
   killGroupWhileAlive(pid, graceEnd.has_value(), openStreams > 0);
   if (!graceEnd) waitpid(pid, &status, 0);
