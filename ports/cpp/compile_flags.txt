@@ -1,0 +1,10 @@
+-std=c++17
+-Wall
+-Wextra
+-Wpedantic
+-Wconversion
+-Wsign-conversion
+-Wshadow
+-I.
+-Itests
+-DGNOMUS_PORTS_DIR=".."

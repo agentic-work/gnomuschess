@@ -1,0 +1,48 @@
+# Static analysis of every language CodeQL supports here: the web app and bridge, each terminal port that starts
+# agent processes and parses their output, and the workflows themselves. Swift is left out: its extractor needs a
+# macOS runner and an Xcode build. Rust is left to clippy (pedantic, deny warnings) and cargo-deny in ci.yml.
+name: codeql
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: javascript-typescript, build-mode: none }
+          - { language: python, build-mode: none }
+          - { language: actions, build-mode: none }
+          - { language: csharp, build-mode: none }
+          - { language: go, build-mode: autobuild }
+          - { language: c-cpp, build-mode: manual }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        if: matrix.language == 'go'
+        with: { go-version: '1.27.4', cache: false }
+      - uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-and-quality
+      - name: Build the C++ port and its tests for the extractor
+        if: matrix.build-mode == 'manual'
+        run: make -C ports/cpp ../../build/ports/gnomuschess-cpp ../../build/ports/gnomuschess-cpp-tests
+      - uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with: { category: '/language:${{ matrix.language }}' }

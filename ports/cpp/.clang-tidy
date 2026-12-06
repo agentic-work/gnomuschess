@@ -1,0 +1,20 @@
+# clang-tidy for the C++ port. Run from ports/cpp: clang-tidy gnomuschess.cpp tests/*.cpp -- -std=c++17 -I. -Itests
+# Disabled checks, and why:
+#   modernize-use-trailing-return-type     a style choice, not a defect; `auto f() -> int` everywhere reads worse
+#   bugprone-easily-swappable-parameters   flags every (int alpha, int beta) pair the search is built from
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  modernize-*,
+  performance-*,
+  readability-function-cognitive-complexity,
+  readability-function-size,
+  -modernize-use-trailing-return-type,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*'
+ExcludeHeaderFilterRegex: '.*([Pp]rogram [Ff]iles|Windows Kits|/usr/).*'
+CheckOptions:
+  readability-function-cognitive-complexity.Threshold: 15
+  readability-function-size.LineThreshold: 70

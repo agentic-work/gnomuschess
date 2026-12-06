@@ -1,0 +1,5 @@
+# The toolchain CI builds and lints with (ci.yml and the conformance job in aisdlc.yml), so a local build matches.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt", "llvm-tools-preview"]

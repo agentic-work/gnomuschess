@@ -1,0 +1,8 @@
+is_global = true
+
+# xUnit discovers public test classes only.
+dotnet_diagnostic.CA1515.severity = none
+# xUnit runs tests on its own synchronization context and asks for no ConfigureAwait(false) (xUnit1030).
+dotnet_diagnostic.CA2007.severity = none
+# Theory arguments come from attributes in the same file; they are never null.
+dotnet_diagnostic.CA1062.severity = none

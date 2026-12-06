@@ -1,0 +1,185 @@
+# AI SDLC: the gates every change passes, whether a person or a coding agent wrote it.
+# Stages (docs/AISDLC.md): intake -> policy -> evals -> conformance -> build, test and quality -> supply chain
+# -> release gate. Stage 5 calls ci.yml, which builds and tests every language on Linux, macOS and Windows with
+# coverage floors, lint, fuzzing and sanitizers; the other stages check what a build cannot.
+name: aisdlc
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. On main every commit has a group of its own, so no run
+# is cancelled or dropped from the queue, and every commit gets its build provenance.
+concurrency:
+  group: aisdlc-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24.19.0
+
+jobs:
+  intake:
+    name: 1 intake
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/intake.yml
+
+  policy:
+    name: 2 policy (agent content + hidden text)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Text for AI readers states facts and gives no instructions; no hidden or bidi characters anywhere
+        run: node scripts/ci/check-agent-content.mjs
+
+  secrets:
+    name: 2 policy (secret scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: gitleaks over the full history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 detect --source /repo --redact --verbose --exit-code 1
+
+  evals:
+    name: 3 evals (hostile agent output)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci
+      - name: Adversarial corpus against the move parser, prompt builder and replay
+        run: node --test --test-timeout=30000 evals/*.eval.js
+
+  # On every OS: Windows decodes command lines and traces process trees its own way, and macOS is a second POSIX.
+  conformance:
+    name: 4 conformance (six engines, one answer, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.13.15' }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: { go-version: '1.27.4', cache: false }
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with: { global-json-file: global.json }
+      # scripts/build-ports.sh is the build ci.yml gates: locked dependencies, the pinned Rust toolchain, C++
+      # warnings as errors (MSVC /W4 /WX on Windows), C# warnings as errors.
+      - name: Build every port
+        run: bash scripts/build-ports.sh
+      - name: SPEC answers, scripted games, the fake agent and a closed stdout agree across the reference and every port
+        run: node scripts/ci/conformance.mjs
+
+  build-and-test:
+    name: 5 build, test and quality
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  supply-chain:
+    name: 5 supply chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci
+      - name: No known high or critical advisories in shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Every installed package carries a valid npm registry signature
+        run: npm audit signatures
+      - name: Lockfile only resolves from the npm registry
+        run: node scripts/ci/check-lockfile.mjs
+      - name: Dependency review (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+        with: { fail-on-severity: high }
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with: { path: ., format: spdx-json, artifact-name: gnomuschess-sbom.spdx.json }
+
+  # The web build, without any token: npm packages and Vite plugins run here, so this job holds nothing they
+  # could misuse. The archive is attested by the job below.
+  web-build:
+    name: 5 supply chain (web build)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci --ignore-scripts && npm run build
+      - name: One archive with fixed order, owners and timestamps
+        run: tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - -C dist . | gzip -n > gnomuschess-web.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: gnomuschess-web, path: gnomuschess-web.tar.gz, if-no-files-found: error }
+
+  # Signed SLSA build provenance for the web build, on main only: pull requests from forks get no OIDC token.
+  # This job checks out no code and runs no npm, so nothing but the attest action can mint the OIDC token.
+  # Verify a download with: gh attestation verify gnomuschess-web.tar.gz --repo agentic-work/gnomuschess
+  provenance:
+    name: 5 supply chain (web build provenance)
+    needs: web-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: gnomuschess-web }
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with: { subject-path: gnomuschess-web.tar.gz }
+
+  release-gate:
+    name: 6 release gate
+    if: always()
+    needs: [intake, policy, secrets, evals, conformance, build-and-test, supply-chain, web-build, provenance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A stage passes by succeeding. Only the web build and its provenance may be skipped, and only on a pull
+      # request, where they do not run.
+      - name: Every stage passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' > rows
+          { echo "## AI SDLC"; echo; echo "| stage | result |"; echo "|---|---|"; cat rows; } >> "$GITHUB_STEP_SUMMARY"
+          cat rows
+          failed=$(echo "$RESULTS" | jq -r --arg event "$EVENT" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(.value.result != "skipped" or $event != "pull_request" or (.key | IN("web-build", "provenance") | not))
+            | .key')
+          test -z "$failed" || { echo "stages that did not pass: $failed"; exit 1; }

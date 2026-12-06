@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="GnomusChess.Build.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- .NET 10 is the LTS; RollForward lets the build run on newer runtimes too. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <AssemblyName>gnomuschess</AssemblyName>
+    <RootNamespace>GnomusChess</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GnomusChess.Tests" />
+  </ItemGroup>
+
+</Project>

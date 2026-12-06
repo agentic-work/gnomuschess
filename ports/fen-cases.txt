@@ -1,0 +1,59 @@
+# The strict FEN check of ports/SPEC.md as data. Every test suite and scripts/ci/conformance.mjs read this file,
+# so no port can accept or refuse a FEN differently from the others without a test failing.
+# One case per line: verdict | what the case shows | FEN. Lines starting with # and blank lines are not cases.
+# In a FEN, \u{hex} stands for that one character: a file of visible text can still hold a tab, a no-break space or
+# a space at the end of a line.
+
+accept | the start position | rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+accept | four fields | 4k3/8/8/8/8/8/8/4K3 w - -
+accept | five fields | 4k3/8/8/8/8/8/8/4K3 b - - 12
+accept | six-digit counters | 4k3/8/8/8/8/8/8/4K3 w - - 999999 999999
+accept | castling rights in any order | r3k2r/8/8/8/8/8/8/R3K2R w qkQK - 0 1
+accept | an en passant square that a pawn can take | 4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1
+accept | an en passant square that no pawn can take | 4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1
+accept | an en passant square with Black to move | 4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1
+accept | runs of spaces between the fields and around them | \u{20}\u{20}4k3/8/8/8/8/8/8/4K3   w  -  -\u{20}
+
+refuse | a move, not a FEN | e4
+refuse | letters that are not pieces | IGNORE_P/8/8/8/8/8/8/8 w - - 0 1
+refuse | an unknown piece | 8/8/8/8/8/8/8/X5Kk w - - 0 1
+refuse | no kings | 8/8/8/8/8/8/8/8 w - - 0 1
+refuse | two white kings | 4k3/8/8/8/8/8/8/K3K3 w - - 0 1
+refuse | two black kings | 4k2k/8/8/8/8/8/8/4K3 w - - 0 1
+refuse | a rank of nine squares | 4k3/8/8/8/8/8/8/4K4 w - - 0 1
+refuse | a rank of seven squares | 4k3/8/8/8/8/8/8/4K2 w - - 0 1
+refuse | seven ranks | 4k3/8/8/8/8/8/4K3 w - - 0 1
+refuse | three fields | 4k3/8/8/8/8/8/8/4K3 w
+refuse | seven fields | 4k3/8/8/8/8/8/8/4K3 w - - 0 1 1
+refuse | a side to move that is not w or b | 4k3/8/8/8/8/8/8/4K3 x - - 0 1
+refuse | castling letters that do not exist | 4k3/8/8/8/8/8/8/4K3 w KX - 0 1
+refuse | five castling letters | r3k2r/8/8/8/8/8/8/R3K2R w KQkqK - 0 1
+refuse | a seven-digit counter | 4k3/8/8/8/8/8/8/4K3 w - - 1234567 1
+refuse | a negative counter | 4k3/8/8/8/8/8/8/4K3 w - - -1 1
+refuse | a trailing command | rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1; DROP
+refuse | a leading word | junk rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+refuse | the side not to move in check from a rook | 4k3/4R3/8/8/8/8/8/4K3 w - - 0 1
+refuse | the side not to move in check along a rank | 4k3/8/8/8/8/8/8/r3K3 b - - 0 1
+refuse | an en passant square without a rank | 4k3/8/8/8/8/8/8/4K3 w - e 0 1
+refuse | an en passant square on rank 4 | 4k3/8/8/8/8/8/8/4K3 w - e4 0 1
+refuse | an en passant square on rank 3 with White to move | rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1
+refuse | an en passant square on rank 6 with Black to move | 4k3/8/8/4p3/8/8/8/4K3 b - e6 0 1
+refuse | an en passant square on rank 3 with White to move behind a black pawn | 4k3/8/8/8/8/8/4p3/4K3 w - e3 0 1
+refuse | an en passant square with no pawn in front of it | 4k3/8/8/8/8/8/8/4K3 b - e3 0 1
+refuse | an en passant square in front of a pawn of the side to move | 4k3/8/8/4P3/8/8/8/4K3 w - e6 0 1
+refuse | an en passant square with Black to move and a black pawn in front of it | 4k3/8/8/8/4p3/8/8/4K3 b - e3 0 1
+refuse | an en passant square holding a piece | 4k3/8/4N3/3Pp3/8/8/8/4K3 w - e6 0 1
+refuse | an en passant square holding the king that would be taken | 4k3/8/4K3/3P4/8/8/8/8 w - e6 0 1
+refuse | an en passant square with Black to move holding a piece | 4k3/8/8/8/4P3/4n3/8/4K3 b - e3 0 1
+refuse | an en passant capture of nothing | 4k3/8/8/3P4/8/8/8/4K3 w - e6 0 1
+refuse | an en passant square whose pawn's start square is occupied | 4k3/4p3/8/4p3/8/8/8/4K3 w - e6 0 1
+refuse | an en passant square with Black to move whose pawn's start square is occupied | 4k3/8/8/8/4P3/8/4P3/4K3 b - e3 0 1
+refuse | fields separated by a tab | 4k3/8/8/8/8/8/8/4K3\u{9}w - -
+refuse | fields separated by a line feed | 4k3/8/8/8/8/8/8/4K3\u{A}w - -
+refuse | fields separated by a no-break space | 4k3/8/8/8/8/8/8/4K3\u{A0}w - -
+refuse | fields separated by a next-line character | 4k3/8/8/8/8/8/8/4K3\u{85}w - -
+refuse | fields separated by an information separator | 4k3/8/8/8/8/8/8/4K3\u{1C}w - -
+refuse | fields separated by an ideographic space | 4k3/8/8/8/8/8/8/4K3\u{3000}w - -
+refuse | a byte order mark before the FEN | \u{FEFF}4k3/8/8/8/8/8/8/4K3 w - -
+refuse | a line feed after the last field | 4k3/8/8/8/8/8/8/4K3 w - -\u{A}
+refuse | a line feed after the counters | 4k3/8/8/8/8/8/8/4K3 w - - 0 1\u{A}

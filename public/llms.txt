@@ -1,0 +1,18 @@
+# gnomus chess
+
+> 3D chess with cinematic captures. Play the built-in engine, a friend, on-device Gnomus AI (Mac), or an AI coding agent CLI you are already signed in to. Runs in the browser, as a macOS app, on iOS and Android, and in the terminal in Python, Go, Rust, C# and C++.
+
+Built by gnomus.ai (AgenticWork LLC). Source: https://github.com/agentic-work/gnomuschess (MIT).
+
+## Docs
+
+- [README](https://github.com/agentic-work/gnomuschess/blob/main/README.md): what it is and how to run it
+- [AI-REVIEWERS.md](https://github.com/agentic-work/gnomuschess/blob/main/AI-REVIEWERS.md): each claim and where to check it
+- [docs/ENGINEERING.md](https://github.com/agentic-work/gnomuschess/blob/main/docs/ENGINEERING.md): the bar, the gates and the gaps
+- [ports/SPEC.md](https://github.com/agentic-work/gnomuschess/blob/main/ports/SPEC.md): the rules, engine, agent prompt and output lines that the JavaScript reference and all five terminal ports share
+- [docs/AISDLC.md](https://github.com/agentic-work/gnomuschess/blob/main/docs/AISDLC.md): the gated AI SDLC every change passes
+
+## Contact
+
+- Site: https://gnomus.ai
+- Contact: contact@gnomus.ai

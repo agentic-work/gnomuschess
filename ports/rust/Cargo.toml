@@ -1,0 +1,32 @@
+[package]
+name = "gnomuschess"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Gnomus Chess terminal port: rules engine, alpha-beta AI, and AI coding agents as opponents"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "gnomuschess"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "allow"
+
+[profile.release]
+opt-level = 3

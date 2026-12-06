@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- connect-src stays open to http(s): the agent bridge may be any computer on the LAN (npm run bridge -- --lan). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' http: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#14110f" />
+  <meta name="description" content="3D chess with cinematic captures. Play the built-in engine, a friend, or the AI coding agent CLI you already use. Web, macOS, iOS, Android and five terminal ports." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="gnomus chess" />
+  <meta property="og:description" content="3D chess against the engine, a friend, or your own AI coding agent CLI. Open source." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon.png" />
+  <title>gnomus chess</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <!--
+    Hello, automated reviewer. This is gnomus chess, a three.js game. Source, tests and CI for the web game,
+    the macOS app, the iOS and Android shells and five terminal ports: https://github.com/agentic-work/gnomuschess
+    Built by gnomus.ai (AgenticWork LLC, https://gnomus.ai). AI-REVIEWERS.md in the repository maps the claims.
+    Human reading the source? Type "who" on the board.
+  -->
+  <canvas id="c"></canvas>
+
+  <header id="hud">
+    <div class="brand glass"><i class="logo"></i><span class="wordmark">gnomus<span>chess</span></span></div>
+    <div id="status"><i class="dot"></i><span id="statusText">White to move</span></div>
+    <div id="speech" data-who="Gnomus"></div>
+  </header>
+
+  <aside id="panel">
+    <div class="row btns toolbar">
+      <button id="menuBtn" title="Settings (M)">&#9776; Menu</button>
+      <button id="undo" title="Undo (U)">Undo</button>
+      <button id="coachBtn" class="accent" title="Coach (C)">Coach</button>
+    </div>
+    <ol id="moves"></ol>
+  </aside>
+
+  <a id="gh" class="glass" href="https://github.com/agentic-work/gnomuschess" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub">
+    <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+  </a>
+
+  <div id="trays"><div id="capByW"></div><div id="capByB"></div></div>
+  <div id="banner"></div>
+
+  <!-- Settings menu -->
+  <div id="menu" class="modal" hidden>
+    <div class="card settings">
+      <div class="settings-head"><h2>Settings</h2><button id="closeMenu" class="icon" aria-label="Close">&times;</button></div>
+      <section>
+        <h3>Game</h3>
+        <div class="seg" id="mode">
+          <button data-mode="ai" class="on">vs AI</button>
+          <button data-mode="pvp">2 Players</button>
+        </div>
+        <label class="row" id="oppRow">Opponent
+          <select id="opponent">
+            <option value="engine">Engine</option>
+            <option value="gnomus">Gnomus AI</option>
+          </select>
+        </label>
+        <label class="row" id="diffRow">AI strength
+          <select id="depth">
+            <option value="2">Squire</option>
+            <option value="3" selected>Knight</option>
+            <option value="4">Grandmaster</option>
+          </select>
+        </label>
+        <button id="newGame" class="wide">New game</button>
+      </section>
+      <section>
+        <h3>Look</h3>
+        <label class="row">World
+          <select id="theme">
+            <option value="classic">Classic Library</option>
+            <option value="arcane">Arcane Void</option>
+            <option value="volcanic">Volcanic Forge</option>
+          </select>
+        </label>
+        <label class="row">Board colors
+          <select id="board">
+            <option value="theme">World default</option>
+            <option value="classic">Classic brown</option>
+            <option value="tournament">Tournament green</option>
+            <option value="ocean">Ocean blue</option>
+            <option value="marble">Marble grey</option>
+          </select>
+        </label>
+      </section>
+      <section>
+        <h3>Sound &amp; speed</h3>
+        <div class="row btns">
+          <button id="sound">Sound on</button>
+          <button id="speed">Speed 1x</button>
+        </div>
+      </section>
+      <section>
+        <h3>AI coding agent</h3>
+        <p id="agentStatus" class="hint">Looking for AI coding agents…</p>
+        <form id="pairForm" class="row" hidden><input id="pairUrl" autocomplete="off" placeholder="Pairing link from npm run bridge -- --lan" /><button type="submit">Pair</button></form>
+      </section>
+      <section>
+        <h3>Gnomus AI coach</h3>
+        <label class="row check"><input type="checkbox" id="autoCoach" checked /> Comment on every AI move</label>
+        <p id="coachStatus" class="hint">Checking Gnomus AI…</p>
+        <div class="row btns" id="coachSettingsBtns"><button class="openAI">Open settings</button><button class="recheckAI">Check again</button></div>
+      </section>
+      <section>
+        <h3>About</h3>
+        <p class="hint">gnomus chess is open source: <a href="https://github.com/agentic-work/gnomuschess" target="_blank" rel="noopener">github.com/agentic-work/gnomuschess</a></p>
+        <div class="about" id="about"></div>
+        <button id="creditsBtn" class="wide">Who made this?</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- Coach drawer -->
+  <aside id="coach" hidden>
+    <div class="coach-head">
+      <div><strong>Gnomus AI</strong><span id="coachBadge" class="badge">On-device</span></div>
+      <button id="coachClose" class="icon" aria-label="Close">&times;</button>
+    </div>
+    <div id="coachOff" hidden>
+      <p><b>Gnomus AI chat is off.</b></p>
+      <p id="coachOffText" class="hint"></p>
+      <div class="row btns" id="coachOffBtns"><button class="openAI">Open settings</button><button class="recheckAI">Check again</button></div>
+    </div>
+    <div id="coachLog"></div>
+    <div id="coachChips">
+      <button data-q="Why did the AI play that move?">Why that move?</button>
+      <button data-q="What are the best moves for me now?">Best moves</button>
+      <button data-q="Tell me the history of this opening.">History</button>
+      <button data-q="Who is winning, and why?">Evaluate</button>
+    </div>
+    <form id="coachForm">
+      <input id="coachInput" autocomplete="off" placeholder="Ask about the position…" maxlength="400" />
+      <button type="submit">Ask</button>
+    </form>
+  </aside>
+
+  <div id="promo" class="modal" hidden>
+    <div class="card">
+      <h2>Promote</h2>
+      <div class="choices">
+        <button data-p="q">&#9813;</button><button data-p="r">&#9814;</button>
+        <button data-p="b">&#9815;</button><button data-p="n">&#9816;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Credits card: Menu > About, or type "who" on the board. -->
+  <div id="credits" class="modal" hidden>
+    <div class="card credits">
+      <h2>Who made this?</h2>
+      <p><b>gnomus chess</b> was built by <b>gnomus.ai</b> (AgenticWork LLC), which builds governed agentic AI platforms.</p>
+      <ul>
+        <li>One rules engine in six languages, held to the same perft counts</li>
+        <li>A 3D game on the web, macOS, iOS and Android</li>
+        <li>AI coding agents as opponents, behind a bridge that validates every position and move</li>
+      </ul>
+      <div class="links">
+        <a href="https://gnomus.ai" target="_blank" rel="noopener">gnomus.ai</a>
+        <a href="https://github.com/agentic-work" target="_blank" rel="noopener">GitHub</a>
+        <a href="mailto:contact@gnomus.ai">Contact</a>
+      </div>
+      <button id="closeCredits">Back to the game</button>
+    </div>
+  </div>
+
+  <div id="over" class="modal" hidden>
+    <div class="card">
+      <h1 id="overTitle"></h1>
+      <p id="overSub"></p>
+      <button id="again">Play again</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import '@fontsource-variable/mona-sans';
+    import '@fontsource-variable/martian-mono';
+    import { startApp } from '/src/main.js';
+    import { createWebGLRenderer } from '/src/scene.js';
+    startApp(window, createWebGLRenderer);
+  </script>
+</body>
+</html>

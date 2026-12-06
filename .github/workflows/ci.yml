@@ -1,0 +1,299 @@
+# Build, test and quality gates for every language on GitHub-hosted Linux, macOS and Windows runners.
+# Called by aisdlc.yml as one stage, so its release gate covers every job here (docs/ENGINEERING.md has the gate
+# table). For JavaScript, Python, Go, Rust and C# each test run is also the coverage run: an OS compiles its own
+# platform branches, so every OS must reach the floor. C++ coverage is measured on Linux only (gcc + gcovr), so the
+# Win32 half of ports/cpp/process.hpp is tested on Windows but not measured. Lint, formatting and static analysis
+# do not depend on the OS and run on Linux only, except clang-tidy, which also runs on Windows to see the C++
+# port's _WIN32 code.
+name: ci
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24.19.0
+  PERFT_START_4: 197281
+
+jobs:
+  web:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci
+      - name: Lint (ESLint, zero warnings)
+        if: runner.os == 'Linux'
+        run: npm run lint
+      - name: Type check (tsc --checkJs, strict)
+        if: runner.os == 'Linux'
+        run: npm run typecheck
+      - name: Lines of at most 120 columns in C#, Go, C++, Rust and Swift (their formatters do not wrap)
+        if: runner.os == 'Linux'
+        run: node scripts/ci/check-line-length.mjs
+      - name: Rules, engine, coach, bridge and evals; 100% line, branch and function coverage
+        run: npm run test:coverage
+      - name: Game, scene and effects in happy-dom; 100% line, branch and function coverage
+        run: npm run test:browser
+      - name: CI gate scripts
+        if: runner.os == 'Linux'
+        run: node --test --test-timeout=30000 "scripts/ci/*.test.mjs"
+      - run: npx vite build
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash, working-directory: ports/python } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.13.15' }
+      - name: Dev tools, hash-pinned
+        run: python -m pip install --require-hashes -r requirements-dev.txt
+      - name: Lint and format (ruff, select ALL)
+        if: runner.os == 'Linux'
+        run: python -m ruff check . && python -m ruff format --check .
+      - name: Type check (mypy --strict)
+        if: runner.os == 'Linux'
+        run: python -m mypy
+      - name: Tests, property tests required; 100% line and branch coverage
+        env: { GNOMUS_REQUIRE_HYPOTHESIS: '1' }
+        run: python -W error -m coverage run -m unittest discover && python -m coverage report
+      - run: test "$(python gnomuschess.py --perft 4)" = "$PERFT_START_4"
+
+  python-floor:
+    name: python (3.10 floor, standard library only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: ports/python } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.10' }
+      - run: python -W error -m unittest discover
+
+  go:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash, working-directory: ports/go } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: { go-version: '1.27.4', cache: false }
+      - run: go mod verify
+      - name: Format, vet (this OS and Windows) and staticcheck
+        if: runner.os == 'Linux'
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          GOOS=windows go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      # The race detector needs cgo, which the Windows runner does not provide to Go.
+      - name: Tests; 100% statement coverage
+        run: |
+          go test ${{ runner.os != 'Windows' && '-race' || '' }} -count=1 -covermode=atomic -coverprofile=cover.out ./...
+          total=$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')
+          echo "statement coverage $total"
+          test "$total" = "100.0%"
+      - name: Release build (scripts/build-ports.sh, which the conformance job also builds with)
+        run: bash ../../scripts/build-ports.sh go
+
+  go-fuzz:
+    name: fuzz smoke (go, 30 s per target)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: ports/go } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: { go-version: '1.27.4', cache: false }
+      - name: FEN parser, agent reply parser and SAN round trip
+        run: |
+          for target in FuzzFEN FuzzParseAgentMove FuzzSAN; do
+            go test -run='^$' -fuzz="^${target}\$" -fuzztime=30s .
+          done
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash, working-directory: ports/rust } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      # The agent tests run fake agents as npm-style shims through the node on PATH.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Toolchain 1.100.0 and cargo-llvm-cov
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt,llvm-tools-preview
+          rustup default 1.100.0
+          cargo install cargo-llvm-cov --version 0.9.2 --locked
+      - name: Format, clippy (pedantic, no unwrap or expect, deny warnings) and docs
+        if: runner.os == 'Linux'
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --all-features --locked -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
+      - name: Advisories, licences, bans and sources (cargo-deny)
+        if: runner.os == 'Linux'
+        run: cargo install cargo-deny --version 0.22.2 --locked && cargo deny check
+      - name: Tests; 100% line and function coverage, 99% of regions
+        run: cargo llvm-cov --release --locked --fail-under-lines 100 --fail-under-functions 100 --fail-under-regions 99 --summary-only
+      - name: Deep perft (start depth 5, Kiwipete depth 4, positions 3 to 6)
+        run: cargo test --release --locked -- --ignored
+      # Branch coverage is unstable in rustc, so it runs on a pinned nightly; cargo-llvm-cov has no branch floor flag.
+      - name: 100% branch coverage (nightly-2026-11-30)
+        if: runner.os == 'Linux'
+        run: |
+          rustup toolchain install nightly-2026-11-30 --profile minimal --component llvm-tools-preview
+          cargo +nightly-2026-11-30 llvm-cov --release --locked --branch --json --summary-only --output-path branch-coverage.json
+          jq -e '.data[0].totals.branches | "branches \(.covered)/\(.count)", (.covered == .count)' branch-coverage.json
+
+  csharp:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      # global.json names the exact SDK, which setup-dotnet installs: a new feature band ships new analyzer
+      # diagnostics, and -warnaserror would turn them red with no change to the code. Its latestPatch roll-forward
+      # only lets a local build use a newer patch of the same band.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with: { global-json-file: global.json }
+      # The agent-process tests run Node scripts as fake agent CLIs.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Restore from the lock files only
+        run: dotnet restore ports/csharp.Tests --locked-mode
+      - name: Release build (scripts/build-ports.sh, which the conformance job also builds with)
+        run: bash scripts/build-ports.sh csharp
+      - name: Format (covers the port through the project reference)
+        if: runner.os == 'Linux'
+        run: dotnet format ports/csharp.Tests/GnomusChess.Tests.csproj --verify-no-changes --no-restore
+      # dotnet list exits 0 even when it finds vulnerable packages, so its report is checked.
+      - name: No vulnerable packages, direct or transitive
+        if: runner.os == 'Linux'
+        run: |
+          report=$(dotnet list ports/csharp.Tests package --vulnerable --include-transitive)
+          echo "$report"
+          ! grep -q 'has the following vulnerable packages' <<<"$report"
+      - name: Tests (xUnit, FsCheck); coverlet fails the run below 100% line, branch and method coverage
+        run: dotnet test ports/csharp.Tests -warnaserror --no-restore
+
+  cpp:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Unit tests with the system compiler, warnings as errors
+        if: runner.os != 'Windows'
+        run: make -C ports/cpp test
+      - name: Unit tests with clang++
+        if: runner.os == 'Linux'
+        run: make -C ports/cpp test CXX=clang++ OUT=../../build/ports/clang
+      - name: clang-tidy (bugprone, cert, modernize, performance, readability; warnings as errors)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang-tidy
+          make -C ports/cpp tidy
+      - name: clang-tidy on the _WIN32 code (the runner's preinstalled LLVM; warnings as errors)
+        if: runner.os == 'Windows'
+        working-directory: ports/cpp
+        run: clang-tidy --quiet gnomuschess.cpp tests/*.cpp -- -std=c++17 -DGNOMUS_PORTS_DIR=\"$PWD/..\" -I. -Itests
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: runner.os == 'Linux'
+        with: { python-version: '3.12' }
+      - name: 100% line coverage, Linux only (gcc + gcovr, hash-pinned)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --require-hashes -r scripts/ci/requirements-gcovr.txt
+          make -C ports/cpp coverage CXX=g++
+      - name: CMake + ctest (MSVC /W4 /WX on Windows)
+        run: |
+          cmake -S ports/cpp -B build/cpp
+          cmake --build build/cpp --config Release
+          ctest --test-dir build/cpp -C Release --output-on-failure
+
+  cpp-sanitize:
+    name: sanitizers (c++, address + undefined)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Unit tests under ASan and UBSan, no recovery
+        run: make -C ports/cpp sanitize CXX=clang++
+      - name: CMake build with GNOMUS_SANITIZE (unit tests, perft, the binary)
+        run: |
+          cmake -S ports/cpp -B build/cpp-asan -DCMAKE_CXX_COMPILER=clang++ -DGNOMUS_SANITIZE=ON
+          cmake --build build/cpp-asan -j
+          ctest --test-dir build/cpp-asan --output-on-failure
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - run: npm ci && npx vite build && npx cap sync android
+      - name: Android debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon -q
+
+  apple:
+    # FoundationModels (the on-device coach) needs the macOS 26 SDK.
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci
+      - name: Swift (macOS app + coach bridge)
+        run: |
+          swiftc -typecheck -swift-version 5 native/CoachHTTP.swift native/CoachQueue.swift native/CoachServer.swift native/bridge/main.swift
+          app="native/CoachHTTP.swift native/CoachQueue.swift native/CoachServer.swift native/app/SelfTest.swift native/app/main.swift"
+          swiftc -typecheck -swift-version 5 $app
+          swiftc -typecheck -swift-version 5 -D SELFTEST $app
+          bash -n scripts/*.sh
+      - name: Coach server request rules (XCTest)
+        run: swift test --package-path native
+      - run: npx vite build && npx cap sync ios
+      - name: iOS simulator build
+        run: >
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug
+          -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build -quiet

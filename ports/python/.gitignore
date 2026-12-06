@@ -1,0 +1,9 @@
+# Local tool output of the commands in AGENTS.md.
+.coverage
+.coverage.*
+coverage.xml
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.venv/

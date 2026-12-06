@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node", "vite/client"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/chess.js", "src/ai.js", "src/coach.js", "src/agentClient.js", "src/platform.js", "src/openings.js",
+    "src/themes.js", "src/aiWorker.js", "src/coachPanel.js", "src/html.js", "server/*.js", "test/*.test.js", "evals/*.js", "scripts/ci/*.mjs",
+    "vite.config.js", "eslint.config.js"
+  ]
+}

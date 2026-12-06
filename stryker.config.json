@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test --test-skip-pattern=slow \"test/*.test.js\" \"evals/*.eval.js\""
+  },
+  "mutate": [
+    "src/chess.js",
+    "src/ai.js",
+    "server/agents.js",
+    "src/agentClient.js"
+  ],
+  "ignorePatterns": [
+    "android",
+    "ios",
+    "native",
+    "assets",
+    "public",
+    "docs",
+    "dist",
+    "build",
+    "ports/*/",
+    "reports",
+    "default.profraw"
+  ],
+  "reporters": [
+    "clear-text",
+    "progress",
+    "json"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "thresholds": {
+    "high": 95,
+    "low": 90,
+    "break": 85
+  },
+  "concurrency": 8,
+  "timeoutMS": 10000,
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": "always"
+}

@@ -1,0 +1,59 @@
+{
+  "name": "gnomuschess",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test --test-timeout=30000 \"test/*.test.js\" \"evals/*.eval.js\"",
+    "test:coverage": "node --test --test-timeout=30000 --experimental-test-coverage --test-coverage-include=\"src/chess.js\" --test-coverage-include=\"src/ai.js\" --test-coverage-include=\"src/coach.js\" --test-coverage-include=\"src/agentClient.js\" --test-coverage-include=\"src/platform.js\" --test-coverage-include=\"src/openings.js\" --test-coverage-include=\"server/*.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"test/*.test.js\" \"evals/*.eval.js\"",
+    "test:browser": "node --test --test-timeout=30000 --experimental-test-coverage --test-coverage-include=\"src/main.js\" --test-coverage-include=\"src/coachPanel.js\" --test-coverage-include=\"src/html.js\" --test-coverage-include=\"src/scene.js\" --test-coverage-include=\"src/fx.js\" --test-coverage-include=\"src/kills.js\" --test-coverage-include=\"src/pieces.js\" --test-coverage-include=\"src/props.js\" --test-coverage-include=\"src/audio.js\" --test-coverage-include=\"src/themes.js\" --test-coverage-include=\"src/aiWorker.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"test/browser/*.test.js\"",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "mutate": "stryker run",
+    "coach": "mkdir -p build && swiftc -O -swift-version 5 native/CoachHTTP.swift native/CoachQueue.swift native/CoachServer.swift native/bridge/main.swift -o build/gnomus-coach && build/gnomus-coach",
+    "app": "scripts/build-app.sh",
+    "release": "scripts/release-macos.sh",
+    "bridge": "node server/bridge.js",
+    "mobile:sync": "vite build && cap sync",
+    "ios": "vite build && cap sync ios && cap open ios",
+    "android": "vite build && cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@fontsource-variable/martian-mono": "^5.3.0",
+    "@fontsource-variable/mona-sans": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@eslint/js": "^9.39.5",
+    "@stryker-mutator/core": "^9.6.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^9.39.5",
+    "fast-check": "^4.11.0",
+    "globals": "^16.5.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8"
+  },
+  "description": "3D chess with cinematic kills. Play the engine, a friend, on-device Gnomus AI, or any AI coding agent CLI you are signed in to.",
+  "license": "MIT",
+  "author": "AgenticWork LLC",
+  "homepage": "https://github.com/agentic-work/gnomuschess#readme",
+  "bugs": "https://github.com/agentic-work/gnomuschess/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentic-work/gnomuschess.git"
+  },
+  "overrides": {
+    "qs": "^6.17.1",
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.9"
+    }
+  }
+}

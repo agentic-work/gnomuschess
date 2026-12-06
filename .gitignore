@@ -1,0 +1,39 @@
+# secrets and signing material: never commit these
+.env
+.env.*
+.claude/settings.local.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+
+# dependencies and build output
+node_modules/
+build/
+dist/
+target/
+bin/
+obj/
+__pycache__/
+*.pyc
+.venv/
+
+# output of the coverage and mutation commands in docs/ENGINEERING.md and the CI workflows
+coverage/
+reports/
+.stryker-tmp/
+*.profraw
+
+.DS_Store
+*.log
+
+# gnomus chess (docs/ENGINEERING.md, "Repo-specific additions"): port binaries and per-port tool output
+ports/go/gnomuschess
+native/.build/
+ports/go/cover.out
+ports/rust/branch-coverage.json
+ports/rust/mutants.out*/
+ports/csharp.Tests/StrykerOutput/

@@ -1,0 +1,67 @@
+# Mutation testing: does the suite fail when the code is deliberately broken? Too slow for every pull request, so it
+# runs weekly and on demand. Each tool breaks below a mutation score of 85% (detected / viable, timeouts detected).
+# Python, Go and C++ have no mutation tool wired in yet (docs/ENGINEERING.md, "Gaps").
+name: mutation
+on:
+  schedule:
+    - cron: '43 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24.19.0
+
+jobs:
+  javascript:
+    name: mutation (javascript, StrykerJS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm ci
+      - name: Rules, search, agent runner and bridge client (stryker.config.json breaks below 85%)
+        run: npm run mutate -- --concurrency 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: mutation-javascript, path: reports/mutation/, if-no-files-found: warn }
+
+  rust:
+    name: mutation (rust, cargo-mutants)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults: { run: { working-directory: ports/rust } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      # The agent tests run fake agents through node, and one engine test reads src/ai.js.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Toolchain 1.100.0 and cargo-mutants
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          cargo install cargo-mutants --version 27.1.0 --locked
+      # --in-place keeps src/ai.js reachable at ../../src. Exit 2 (missed) and 3 (timeouts) still produce a full
+      # report; the score decides. Any other non-zero exit, such as failing baseline tests, fails here.
+      # Mutated code fails proptest cases on purpose; without this, proptest saves each as a seed in
+      # proptest-regressions/, which belong to the real code only.
+      - name: Mutate the crate
+        env: { PROPTEST_DISABLE_FAILURE_PERSISTENCE: '1' }
+        run: |
+          status=0
+          cargo mutants --in-place --profile release --timeout-multiplier 3 || status=$?
+          case "$status" in 0|2|3) ;; *) exit "$status" ;; esac
+      - name: Break below 85%
+        run: node ../../scripts/ci/mutation-score.mjs --break 85 mutants.out/outcomes.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: mutation-rust, path: ports/rust/mutants.out/, if-no-files-found: warn }

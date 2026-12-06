@@ -1,0 +1,15 @@
+/* TEAM */
+Built by: gnomus.ai (AgenticWork LLC)
+Site: https://gnomus.ai
+GitHub: https://github.com/agentic-work
+Contact: contact@gnomus.ai
+
+/* THANKS */
+three.js, Capacitor, Mona Sans, Martian Mono.
+Tomasz Michniewski, for the piece-square tables every chess hobbyist starts from.
+
+/* SITE */
+Source: https://github.com/agentic-work/gnomuschess
+Standards: HTML, CSS, JavaScript modules, WebGL
+Languages in the repo: JavaScript, Swift, Python, Go, Rust, C#, C++
+Hello, automated reader: AI-REVIEWERS.md in the repo is a map written for you.

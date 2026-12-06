@@ -1,0 +1,53 @@
+# Tool configuration only: the port is the single script gnomuschess.py and ships with no dependencies.
+# Dev tools are pinned with hashes in requirements-dev.txt (compiled from requirements-dev.in).
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812",  # conflicts with the formatter's own trailing-comma handling
+    "D101", "D102", "D103", "D105", "D107",  # docstrings only where they explain a why; names carry the what
+    "D203", "D213",  # pick one style of each incompatible pair (D211, D212)
+    "EM101", "EM102", "TRY003",  # exception messages are spec text, kept next to the raise
+    "PTH",  # os.path keeps PATH entries exactly as the user wrote them; pathlib would normalise --agents output
+    "S101",  # asserts are debug-build invariants (stripped by python -O), not input validation
+    "T201",  # a terminal program: print is its interface
+    "INP001",  # a folder holding one script, not a package
+    "CPY001",  # the MIT licence and copyright live in the repository LICENSE file
+]
+
+[tool.ruff.lint.per-file-ignores]
+"test_*.py" = [
+    "PT009", "PT027",  # the suite is unittest (standard library), not pytest
+    "PLR2004",  # expected values in tests are the specification itself
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 6
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+files = ["*.py"]
+
+# covdefaults owns the rest: branch coverage, source ".", missing lines shown, fully covered files skipped, and
+# fail_under 100.
+[tool.coverage.run]
+plugins = ["covdefaults"]
+omit = ["test_*.py", "spec_fixtures.py"]
+
+[tool.pyright]
+# The editor's language server type-checks against the dev venv (python -m venv .venv, then install
+# requirements-dev.txt), so the Hypothesis imports resolve.
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.10"
+typeCheckingMode = "strict"
+exclude = [".venv"]

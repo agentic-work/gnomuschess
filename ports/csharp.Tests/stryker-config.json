@@ -1,0 +1,12 @@
+{
+  "stryker-config": {
+    "project": "GnomusChess.csproj",
+    "test-projects": ["GnomusChess.Tests.csproj"],
+    "mutate": ["**/Chess.cs", "**/Engine.cs", "**/Agents.cs", "**/Cli.cs", "**/Game.cs", "**/AgentHost.cs"],
+    "coverage-analysis": "off",
+    "reporters": ["progress", "html", "json"],
+    "thresholds": { "high": 95, "low": 85, "break": 85 },
+    "additional-timeout": 10000,
+    "concurrency": 4
+  }
+}
