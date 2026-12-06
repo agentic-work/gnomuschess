@@ -29,10 +29,13 @@ inline std::string &selfExe() {
 // A new empty folder under the system temp folder, removed with everything in it.
 class TempDir {
  public:
-  TempDir() {
+  TempDir() : TempDir(std::filesystem::temp_directory_path()) {}
+  // A folder inside parent. Tests that need a path relative to the working directory make it there: Windows has
+  // no relative path to another drive (CI keeps TEMP on C: and the checkout on D:).
+  explicit TempDir(const std::filesystem::path &parent) {
     std::random_device entropy;
     const std::string name = "gnomus-test-" + std::to_string(entropy()) + std::to_string(entropy());
-    path_ = std::filesystem::temp_directory_path() / name;
+    path_ = parent / name;
     std::filesystem::create_directories(path_);
   }
   // remove_all with an error_code throws only bad_alloc, and terminating then is the right outcome.

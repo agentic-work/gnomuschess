@@ -119,7 +119,7 @@ TEST("detect: USERPROFILE is the home folder when HOME is unset or empty") {
 
 TEST("detect: a home folder that is not absolute finds no auth marker") {
   const support::TempDir bin;
-  const support::TempDir home;
+  const support::TempDir home(std::filesystem::current_path());
   bin.write(binaryName("claude"), "", true);
   home.write(".claude.json", "{}");
   const std::string relative = std::filesystem::relative(home.path()).string();
@@ -161,7 +161,7 @@ TEST("path: relative PATH entries are never searched") {
 }
 
 TEST("path: the first matching absolute entry wins, and a missing binary is an empty path") {
-  const support::TempDir planted;
+  const support::TempDir planted(std::filesystem::current_path());
   const support::TempDir first;
   const support::TempDir second;
   planted.write(binaryName("tool"), "", true);
