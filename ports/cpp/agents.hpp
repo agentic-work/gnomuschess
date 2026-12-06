@@ -46,8 +46,10 @@ struct Agent {
 
 [[nodiscard]] inline const std::vector<Agent> &agentTable() {
   static const std::vector<Agent> table = {
+    // GCOVR_EXCL_START: GCC 15 gives this row's first line only the unwind cleanup that runs if a later row throws
     {"claude", "claude", "Claude Code", {"-p"}, {"--output-format", "text"}, {"ANTHROPIC_API_KEY"},
      {".claude.json", ".claude"}, "CLAUDECODE"},
+    // GCOVR_EXCL_STOP
     {"codex", "codex", "Codex CLI", {"exec"}, {}, {"OPENAI_API_KEY"}, {".codex/auth.json"}, ""},
     {"gemini", "gemini", "Gemini CLI", {"-p"}, {}, {"GEMINI_API_KEY"}, {".gemini"}, ""},
   };

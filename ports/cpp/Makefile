@@ -14,7 +14,7 @@ HEADERS := $(wildcard *.hpp)
 TEST_SOURCES := $(wildcard tests/*.cpp)
 TEST_HEADERS := $(wildcard tests/*.hpp)
 SANITIZE := -std=c++17 -O1 -g $(WARNINGS) -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
-COVERAGE := -std=c++17 -O0 -g $(WARNINGS) --coverage
+COVERAGE := -std=c++17 -O0 -g $(WARNINGS) --coverage -DGNOMUS_GCOV_DUMP
 
 $(BIN): gnomuschess.cpp $(HEADERS)
 	mkdir -p $(OUT)
@@ -39,7 +39,7 @@ coverage:
 	$(CXX) $(COVERAGE) $(FIXTURES) -I. -Itests -o $(OUT)/coverage/unit_tests $(TEST_SOURCES)
 	$(OUT)/coverage/unit_tests
 	$(OUT)/coverage/gnomuschess --perft 1 > /dev/null  # main, which only the binary runs
-	gcovr --root . --exclude 'tests/.*' --exclude-throw-branches --exclude-unreachable-branches --print-summary --fail-under-line 100 $(OUT)/coverage
+	gcovr --root . --exclude 'tests/.*' --exclude-throw-branches --exclude-unreachable-branches --exclude-noncode-lines --print-summary --fail-under-line 100 $(OUT)/coverage
 
 tidy:
 	clang-tidy --quiet gnomuschess.cpp $(TEST_SOURCES) -- -std=c++17 $(FIXTURES) -I. -Itests

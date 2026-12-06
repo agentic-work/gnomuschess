@@ -68,7 +68,9 @@ them, the ones a tool applies by rule as well as the ones marked on the line:
 | `ports/csharp/StandardStreams.cs` `StandardHandle` | `[ExcludeFromCodeCoverage]` | the same: a file descriptor on POSIX, `GetStdHandle` on Windows |
 | `ports/csharp/AgentHost.cs` `HasExecuteBit`, on Windows only | `[UnsupportedOSPlatform("windows")]`, filtered by `ExcludeByAttribute` in `GnomusChess.Tests.csproj` | Windows files have no execute bit; the Linux and macOS legs measure it |
 | `ports/python/gnomuschess.py` `if __name__ == "__main__":` | none: covdefaults excludes the guard by rule | the tests call `main()` in process; only a real launch runs the guard |
-| `ports/cpp/process.hpp` `execChild` | `GCOVR_EXCL_LINE` | runs in the forked child after gcov has already written that process's counters |
+| `ports/cpp/process.hpp` `execChild`, the `_exit` after `execv` | `GCOVR_EXCL_LINE` | runs only when exec fails, after `writeCoverageBeforeExec` (a coverage build's `__gcov_dump`) has written the forked child's counters; without that dump exec would discard them |
+| `ports/cpp/agents.hpp` `agentTable`, the first row | `GCOVR_EXCL_START`/`STOP` | GCC 15 gives that line only the unwind cleanup for a later row that throws while the table is built (no block of the row itself) |
+| C++ lines that hold no code (`}` and the like) | `--exclude-noncode-lines` (gcovr) | GCC 13 and later put a function's unwind cleanup on its closing brace, which no test can run |
 | C++ branches on `throw` paths and unreachable branches | `--exclude-throw-branches --exclude-unreachable-branches` (gcovr) | branches the compiler adds for exception unwinding have no source to test; they change only the printed branch figure, since the C++ gate is on lines |
 | Rust: up to 1% of regions (the total differs by OS: each compiles its own `cfg` items) | `--fail-under-regions 99` (cargo-llvm-cov) | the error exits of `?` operators no test can provoke in `ports/rust/src/agents.rs` and `game.rs`: a child spawned with piped stdio that has no pipe, a failing `try_wait`, an unusable temp folder, a stdin read error; every line and function is still covered |
 
