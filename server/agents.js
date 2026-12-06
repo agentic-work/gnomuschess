@@ -143,10 +143,12 @@ const CANCELLED = 'cancelled';
 const TIMED_OUT = 'timed out';
 const OUTPUT_OVER_CAP = 'output over 1 MiB';
 
-/** @param {string} dir */
-function removeRunDirectory(dir) {
+/** @typedef {(path: string, options: import('node:fs').RmOptions) => void} RemoveDir */
+
+/** @param {string} dir @param {RemoveDir} remove */
+function removeRunDirectory(dir, remove) {
   try {
-    rmSync(dir, { recursive: true, force: true });
+    remove(dir, { recursive: true, force: true });
   } catch {
     // A process that outlived the kill may still hold it; the OS temp cleaner gets it later.
   }
@@ -159,12 +161,14 @@ function removeRunDirectory(dir) {
  * cancelled rejects with the reason, after the whole process tree has been killed; one whose kill failed rejects
  * with that failure.
  * @param {string[]} argv
- * @param {RunOptions & { platform?: string, spawnAgent?: SpawnAgent, killTree?: KillTree }} [options]
+ * @param {RunOptions & {
+ *   platform?: string, spawnAgent?: SpawnAgent, killTree?: KillTree, removeDir?: RemoveDir,
+ * }} [options]
  * @returns {Promise<string>}
  */
 export function runAgentProcess(argv, {
   timeout = ATTEMPT_MS, signal, env = process.env, platform = process.platform, spawnAgent = spawn,
-  killTree = pid => killProcessTree(pid, { platform }),
+  killTree = pid => killProcessTree(pid, { platform }), removeDir = rmSync,
 } = {}) {
   if (signal?.aborted) return Promise.reject(new Error(CANCELLED));
   const [file, ...args] = argv;
@@ -194,7 +198,7 @@ export function runAgentProcess(argv, {
       const output = readOutput();
       child.stdout.destroy();
       child.stderr.destroy();
-      removeRunDirectory(cwd);
+      removeRunDirectory(cwd, removeDir);
       if (killFailure) reject(killFailure);
       else if (failure) reject(new Error(failure));
       else resolve(output);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { delimiter, join } from 'node:path';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PassThrough } from 'node:stream';
 import { EventEmitter } from 'node:events';
@@ -569,7 +569,25 @@ describe('runAgentProcess', () => {
   /** @param {string} script @param {Parameters<typeof runAgentProcess>[1]} [options] */
   const runNode = (script, options) => runAgentProcess([process.execPath, '-e', script], options);
   /** @param {number} pid */
-  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const alive = pid => {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+    if (process.platform === 'win32') return true;
+    // A zombie has already died: only the wait of its new parent (init, or a container's PID 1) is missing.
+    try {
+      return !execFileSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).trim().startsWith('Z');
+    } catch {
+      return false;
+    }
+  };
+  /** A kill is delivered asynchronously: whether pid is gone within a few seconds. @param {number} pid */
+  const goneSoon = async pid => {
+    for (const end = Date.now() + 5000; alive(pid) && Date.now() < end;) await delay(50);
+    return !alive(pid);
+  };
   // A child of the CLI that a plain kill would miss: on Windows a Node child dies with its parent through
   // libuv's job object unless detached; on POSIX it survives a SIGKILL of the parent unless the group is killed.
   const GRANDCHILD = "require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)']," +
@@ -599,6 +617,12 @@ describe('runAgentProcess', () => {
 
   test('a run that succeeds without printing anything returns an empty answer', async () => {
     assert.equal(await runNode('0'), '');
+  });
+
+  test('a run folder that cannot be removed costs nothing: the answer stands', async () => {
+    const removeDir = () => { throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }); };
+    assert.equal(await runAgentProcess([process.execPath, '-e', "console.log('MOVE: e4')"], { removeDir }),
+      'MOVE: e4\n');
   });
 
   test('an agent killed by a signal from outside has exited, so its output is read', async () => {
@@ -663,7 +687,7 @@ describe('runAgentProcess', () => {
       const pid = Number(readFileSync(pidFile, 'utf8'));
       try {
         assert.ok(pid > 0, `grandchild pid ${pid}`);
-        assert.equal(alive(pid), false);
+        assert.equal(await goneSoon(pid), true);
       } finally {
         if (alive(pid)) process.kill(pid);
       }
@@ -750,7 +774,7 @@ describe('runAgentProcess', () => {
     try {
       assert.ok(pid > 0, out);
       // POSIX: the grace kill reaches the whole group. Windows: see killProcessTree on detached orphans.
-      if (process.platform !== 'win32') assert.equal(alive(pid), false);
+      if (process.platform !== 'win32') assert.equal(await goneSoon(pid), true);
     } finally {
       if (alive(pid)) process.kill(pid);
     }
