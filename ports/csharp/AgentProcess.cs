@@ -68,8 +68,8 @@ internal static class AgentProcess
         void Kill() => KillTree(process);
         Task[] pumps =
         [
-            stdout.PumpAsync(process.StandardOutput.BaseStream, Kill),
-            stderr.PumpAsync(process.StandardError.BaseStream, Kill),
+            stdout.Pump(process.StandardOutput.BaseStream, Kill),
+            stderr.Pump(process.StandardError.BaseStream, Kill),
         ];
         var drained = Task.WhenAll(pumps);
         try
@@ -151,11 +151,17 @@ internal static class AgentProcess
 
         public bool Overflowed { get; private set; }
 
-        public async Task PumpAsync(Stream stream, Action onOverflow)
+        // Each stream is read on a thread of its own, not the thread pool: Execute waits for the CLI synchronously,
+        // and with every pool thread busy (a loaded host, parallel tests) pooled reads would miss the pipe grace.
+        public Task Pump(Stream stream, Action onOverflow) =>
+            Task.Factory.StartNew(() => Drain(stream, onOverflow), CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        void Drain(Stream stream, Action onOverflow)
         {
             var buffer = new byte[ChunkBytes];
             int read;
-            while ((read = await stream.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            while ((read = stream.Read(buffer)) > 0)
             {
                 if (!Append(buffer.AsSpan(0, read)))
                 {
